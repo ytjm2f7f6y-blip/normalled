@@ -66,6 +66,30 @@ NormalledEditor::NormalledEditor(NormalledProcessor& p) : AudioProcessorEditor(p
     for (const auto& c : nml::kControls) ctlParam_.push_back(c.param ? paramIndex(c.param) : -1);
     for (const auto& c : nml::kLibControls) libCtlParam_.push_back(c.param ? paramIndex(c.param) : -1);
     lastNorm_.assign(std::size(nml::kControls), -1.0f);
+    for (const auto& l : nml::kLamps) {
+        const juce::String id = l.id;
+        LampRole r;
+        if (id.startsWith("route_")) r = {LampKind::Route, id.getTrailingIntValue(), 0};
+        else if (id == "power") r = {LampKind::Power, 0, 0};
+        else if (id == "gen_clock") r = {LampKind::GenClock, 0, 0};
+        else if (id == "motion_lfo") r = {LampKind::Motion, 0, 0};
+        else if (id.startsWith("meter_")) r = {LampKind::Meter, id.substring(6, 7).getIntValue(), id.getTrailingIntValue()};
+        else
+            for (int m = 0; m < 6; ++m)
+                if (id == juce::String("rail_") + kModules[m] || id == juce::String("mod_") + kModules[m]) r = {LampKind::Chain, m, 0};
+        lampRole_.push_back(r);
+    }
+    for (size_t i = 0; i < std::size(nml::kControls); ++i) {         // the keys' lamps
+        const auto& c = nml::kControls[i];
+        for (int k = 0; k < c.lamps; ++k) {
+            auto& r = lampRole_[size_t(c.lamp0 + k)];
+            const int p = ctlParam_[i];
+            if (p >= 0) r = c.lamps > 1 ? LampRole{LampKind::Option, p, k} : LampRole{LampKind::Switch, p, 0};
+            else if (juce::String(c.action) == "browse") r = {LampKind::Browse, 0, 0};
+            else if (juce::String(c.action) == "compare") r = {LampKind::Compare, 0, 0};
+            else r = {LampKind::Held, int(i), 0};
+        }
+    }
     lastLamp_.assign(std::size(nml::kLamps), 2);
 
     const float startScale = proc_.uiScale;          // (setting the limits resizes the window, and with it uiScale)
@@ -112,38 +136,25 @@ juce::Image NormalledEditor::frameFor(const Strip& s, float v) const {
 // What is lit
 bool NormalledEditor::lampLit(int lamp, float& b) const {
     b = 1.0f;
-    const juce::String id = nml::kLamps[lamp].id;
-    const int route = juce::roundToInt(proc_.value(nm::kRoute));
+    const auto& r = lampRole_[size_t(lamp)];
     auto& v = const_cast<NormalledProcessor&>(proc_).view();
-    if (id.startsWith("route_")) return id.getTrailingIntValue() == route;
-    if (id == "power") return true;
-    for (int m = 0; m < 6; ++m) {
-        if (id == juce::String("rail_") + kModules[m] || id == juce::String("mod_") + kModules[m]) return inChain(m, route);
-    }
-    if (id == "gen_clock") return proc_.value(nm::kGRun) > 0.5f && v.genClock.load();
-    if (id == "motion_lfo") {
-        b = juce::jlimit(0.0f, 1.0f, 0.5f + 0.5f * v.motion.load());
-        b = 0.15f + 0.85f * b * b;
-        return true;
-    }
-    if (id.startsWith("meter_")) {
-        const int ch = id.substring(6, 7).getIntValue(), seg = id.getTrailingIntValue();
-        return meter_[ch] >= segmentDb(seg) - 0.01f;
-    }
-    // A key's lamps.
-    for (size_t i = 0; i < std::size(nml::kControls); ++i) {
-        const auto& c = nml::kControls[i];
-        if (c.lamps == 0 || lamp < c.lamp0 || lamp >= c.lamp0 + c.lamps) continue;
-        const int k = lamp - c.lamp0;
-        const int p = ctlParam_[i];
-        if (p >= 0) {
-            if (c.lamps > 1) return juce::roundToInt(proc_.value(p)) == k;
-            return proc_.value(p) > 0.5f;
+    switch (r.kind) {
+        case LampKind::Route: return r.a == juce::roundToInt(proc_.value(nm::kRoute));
+        case LampKind::Power: return true;
+        case LampKind::Chain: return inChain(r.a, juce::roundToInt(proc_.value(nm::kRoute)));
+        case LampKind::GenClock: return proc_.value(nm::kGRun) > 0.5f && v.genClock.load();
+        case LampKind::Motion: {
+            const float m = juce::jlimit(0.0f, 1.0f, 0.5f + 0.5f * v.motion.load());
+            b = 0.15f + 0.85f * m * m;
+            return true;
         }
-        const juce::String a = c.action;
-        if (a == "browse") return libOpen_;
-        if (a == "compare") return proc_.comparing();
-        return held_ == int(i) && !heldLib_;
+        case LampKind::Meter: return meter_[r.a] >= segmentDb(r.b) - 0.01f;
+        case LampKind::Switch: return proc_.value(r.a) > 0.5f;
+        case LampKind::Option: return juce::roundToInt(proc_.value(r.a)) == r.b;
+        case LampKind::Browse: return libOpen_;
+        case LampKind::Compare: return proc_.comparing();
+        case LampKind::Held: return held_ == r.a && !heldLib_;
+        case LampKind::None: break;
     }
     return false;
 }

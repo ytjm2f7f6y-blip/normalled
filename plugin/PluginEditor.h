@@ -67,6 +67,10 @@ private:
     float scale_ = 1.0f;
 
     std::vector<int> ctlParam_, libCtlParam_;           // each control's parameter index (-1: an action)
+    // What lights each lamp, worked out once.
+    enum class LampKind { None, Route, Power, Chain, GenClock, Motion, Meter, Switch, Option, Browse, Compare, Held };
+    struct LampRole { LampKind kind = LampKind::None; int a = 0, b = 0; };
+    std::vector<LampRole> lampRole_;
     int lampIndex(const char* id) const;
 
     // Interaction
