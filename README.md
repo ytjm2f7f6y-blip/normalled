@@ -7,6 +7,8 @@ panel with walnut cheeks, Moog-style knobs and amber readouts, rendered in Blend
 
 ![Normalled's panel](docs/panel.jpg)
 
+![The patch library](docs/library.jpg)
+
 ## The modules
 
 | On the panel | What it is | Code |
