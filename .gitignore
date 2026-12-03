@@ -1,0 +1,7 @@
+build/
+art/build/
+art/build_lib/
+art/build_test/
+art/__pycache__/
+*.pyc
+.DS_Store
