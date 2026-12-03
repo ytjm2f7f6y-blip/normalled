@@ -143,7 +143,7 @@ void NormalledProcessor::setValue(int index, float v) {
 }
 
 NormalledProcessor::Setting NormalledProcessor::currentSetting() const {
-    Setting s(size_t(nm::kNumParams));
+    Setting s(static_cast<size_t>(nm::kNumParams), 0.0f);
     for (int i = 0; i < nm::kNumParams; ++i) s[size_t(i)] = value(i);
     return s;
 }
@@ -183,7 +183,7 @@ NormalledProcessor::Setting NormalledProcessor::parseValues(const char* text, co
 }
 
 static NormalledProcessor::Setting defaults() {
-    NormalledProcessor::Setting s(size_t(nm::kNumParams));
+    NormalledProcessor::Setting s(static_cast<size_t>(nm::kNumParams), 0.0f);
     for (int i = 0; i < nm::kNumParams; ++i) s[size_t(i)] = nm::kParams[i].def;
     return s;
 }
