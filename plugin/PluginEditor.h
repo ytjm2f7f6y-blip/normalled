@@ -83,7 +83,7 @@ private:
     double lastWheel_ = 0.0;
 
     // Animation: what was last painted, so only what changed is repainted.
-    float meter_[2] = {0.0f, 0.0f};
+    float meter_[2] = {-100.0f, -100.0f};       // dB, as the meter shows it
     int genStep_ = -1;
     std::vector<float> lastNorm_;
     std::vector<char> lastLamp_;
